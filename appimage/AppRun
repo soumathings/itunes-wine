@@ -23,6 +23,7 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}/iTunes-Wine"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/iTunes-Wine"
 export WINEPREFIX="${ITUNES_WINE_PREFIX:-$DATA/prefix}"
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-winemenubuilder.exe=d;mscoree,mshtml=d;wineusb.sys=d}"
+export WINEDEBUG="${WINEDEBUG:--all}"
 export PATH="$WINE_DIR/bin:$PATH"
 WINE="$WINE_DIR/bin/wine"
 WINESERVER="$WINE_DIR/bin/wineserver"
@@ -43,6 +44,17 @@ die() {
 
 port_in_use() {
     (exec 3<>/dev/tcp/127.0.0.1/27015) 2>/dev/null
+}
+
+# Stops everything running in our prefix, including the bridge that holds port 27015.
+# Safe to call when nothing is running.
+stop_prefix() {
+    "$WINESERVER" -k 2>/dev/null || true
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        port_in_use || return 0
+        sleep 0.5
+    done
 }
 
 winpath() {
@@ -139,10 +151,23 @@ case "${1:-}" in
 esac
 
 [ -x "$WINE" ] || die "Bundled Wine not found in $WINE_DIR"
+
+# A session left over from an earlier run (for example after a crash) still holds port 27015.
+if port_in_use; then
+    info "Stopping a leftover iTunes-Wine session..."
+    stop_prefix
+fi
+
 [ -f "$MARKER" ] || install_itunes
 install_bridge
 
 [ -S /run/usbmuxd ] || info "warning: /run/usbmuxd not found; install and start usbmuxd so iTunes can see your iPhone"
 
 cd "$WINEPREFIX/drive_c/Program Files/iTunes" || die "iTunes is not installed in $WINEPREFIX (try: reinstall)"
-exec "$WINE" iTunes.exe "$@"
+
+# Not exec: we must stay alive to clean up. When iTunes closes, or this launcher is stopped,
+# the bridge and every other Wine process of this prefix are stopped too.
+trap 'exit 143' INT TERM HUP
+trap '' PIPE
+trap stop_prefix EXIT
+"$WINE" iTunes.exe "$@"

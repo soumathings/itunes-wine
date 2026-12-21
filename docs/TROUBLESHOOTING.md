@@ -15,8 +15,13 @@ Install the `usbmuxd` package, then press **Start usbmuxd** in the window or run
 
 ## "127.0.0.1:27015 is already in use"
 
-Another program holds the port, often an old `socat` bridge or a second iTunes-Wine.
-Find it with `ss -ltnp | grep 27015` and stop it.
+Another program holds the port, often an old `socat` bridge. Find it with
+`ss -ltnp | grep 27015` and stop it.
+
+iTunes-Wine cleans up after itself: when iTunes closes, the launcher stops the whole Wine
+session, including the bridge, so the port is free again. If an earlier run was killed
+without a chance to clean up, the next start stops that leftover session first. Starting a
+second copy of iTunes-Wine therefore stops the first one.
 
 ## The install fails and rolls back
 

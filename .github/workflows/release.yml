@@ -22,5 +22,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release delete "$GITHUB_REF_NAME" --yes || true
           gh release create "$GITHUB_REF_NAME" --generate-notes \
             iTunes-Wine-*-x86_64.AppImage iTunes-Wine-*-x86_64.AppImage.zsync

@@ -84,6 +84,8 @@ Settings (all optional environment variables):
 * Never click **Restore** if iTunes says it cannot read the phone. That erases the phone.
 * Do not run another program on port 27015 (for example an old `socat`). The install will
   refuse to start and the helper cannot listen.
+* When iTunes closes, iTunes-Wine stops its whole Wine session so nothing keeps listening on
+  port 27015. Starting a second copy stops the first one.
 
 ## How it works
 
