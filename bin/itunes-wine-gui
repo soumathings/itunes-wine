@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""A small window to start iTunes-Wine and check that the iPhone connection is ready.
+
+It does not contain any install or Wine logic. It only runs the iTunes-Wine launcher
+(the AppImage) and a few read only checks, so the command line and the window always agree.
+"""
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+# ---- Settings ---------------------------------------------------------------
+# The launcher to run. Inside the AppImage this is set for you. When you run this file by
+# hand, point ITUNES_WINE_LAUNCHER at your AppImage (or at appimage/AppRun in a checkout).
+LAUNCHER = os.environ.get("ITUNES_WINE_LAUNCHER") or os.environ.get("APPIMAGE") or ""
+# Where the private Wine folder lives. Must match the launcher's own setting.
+DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+PREFIX = os.environ.get("ITUNES_WINE_PREFIX") or os.path.join(DATA_HOME, "iTunes-Wine", "prefix")
+# The service that talks to the phone, and the socket it listens on.
+USBMUXD_UNIT = "usbmuxd.service"
+USBMUXD_SOCKETS = ("/run/usbmuxd", "/var/run/usbmuxd")
+# The local port iTunes connects to (the bridge listens here). Never changed to a public address.
+BRIDGE_ADDRESS = ("127.0.0.1", 27015)
+# -----------------------------------------------------------------------------
+
+
+def usbmuxd_installed():
+    return shutil.which("usbmuxd") is not None
+
+
+def usbmuxd_ready():
+    return any(os.path.exists(path) for path in USBMUXD_SOCKETS)
+
+
+def itunes_installed():
+    return os.path.exists(os.path.join(PREFIX, ".itunes-wine-installed"))
+
+
+def bridge_listening():
+    try:
+        socket.create_connection(BRIDGE_ADDRESS, timeout=0.5).close()
+        return True
+    except OSError:
+        return False
+
+
+def phones():
+    """Return the IDs of the phones Linux can see, or None if idevice_id is not installed."""
+    if shutil.which("idevice_id") is None:
+        return None
+    try:
+        result = subprocess.run(["idevice_id", "-l"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return result.stdout.split()
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="iTunes-Wine", default_width=460)
+        self.rows = {}
+
+        page = Adw.PreferencesPage()
+        status = Adw.PreferencesGroup(title="Status")
+        for key, title in (
+            ("itunes", "iTunes"),
+            ("usbmuxd", "usbmuxd (talks to the phone)"),
+            ("phone", "iPhone"),
+            ("bridge", "Connection for iTunes"),
+        ):
+            row = Adw.ActionRow(title=title)
+            self.rows[key] = row
+            status.add(row)
+        page.add(status)
+
+        actions = Adw.PreferencesGroup()
+        self.launch_button = Gtk.Button(label="Launch iTunes", css_classes=["suggested-action", "pill"])
+        self.launch_button.connect("clicked", self.on_launch)
+        self.service_button = Gtk.Button(label="Start usbmuxd", css_classes=["pill"])
+        self.service_button.connect("clicked", self.on_start_service)
+        refresh = Gtk.Button(label="Refresh", css_classes=["flat"])
+        refresh.connect("clicked", lambda _b: self.refresh())
+        box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=6)
+        for button in (self.launch_button, self.service_button, refresh):
+            box.append(button)
+        actions.add(box)
+        self.message = Gtk.Label(wrap=True, xalign=0, margin_top=8, css_classes=["dim-label"])
+        actions.add(self.message)
+        page.add(actions)
+
+        header = Adw.HeaderBar()
+        view = Adw.ToolbarView()
+        view.add_top_bar(header)
+        view.set_content(page)
+        self.set_content(view)
+
+        self.refresh()
+        GLib.timeout_add_seconds(3, self.refresh)
+
+    def say(self, text):
+        self.message.set_text(text)
+
+    def refresh(self):
+        installed = itunes_installed()
+        self.rows["itunes"].set_subtitle("Installed" if installed else "Not installed yet, it installs on first launch")
+
+        if usbmuxd_ready():
+            self.rows["usbmuxd"].set_subtitle("Running")
+        elif usbmuxd_installed():
+            self.rows["usbmuxd"].set_subtitle("Not running. Press Start usbmuxd.")
+        else:
+            self.rows["usbmuxd"].set_subtitle("Not installed. Install the usbmuxd package, for example: sudo pacman -S usbmuxd")
+        self.service_button.set_sensitive(usbmuxd_installed() and not usbmuxd_ready())
+
+        found = phones()
+        if found is None:
+            self.rows["phone"].set_subtitle("Install libimobiledevice to see phone details here")
+        elif found:
+            self.rows["phone"].set_subtitle(f"Found {len(found)} connected")
+        else:
+            self.rows["phone"].set_subtitle("Not found. Plug it in, unlock it and tap Trust.")
+
+        self.rows["bridge"].set_subtitle("Ready" if bridge_listening() else "Starts together with iTunes")
+        return True
+
+    def on_launch(self, _button):
+        if not LAUNCHER or not os.path.exists(LAUNCHER):
+            self.say("Launcher not found. Set ITUNES_WINE_LAUNCHER to your iTunes-Wine AppImage.")
+            return
+        if bridge_listening():
+            self.say("Something already listens on 127.0.0.1:27015. Close it first (another iTunes-Wine or an old socat).")
+            return
+        self.launch_button.set_sensitive(False)
+        self.say("Starting iTunes. The first start downloads and installs it, which takes a few minutes.")
+        threading.Thread(target=self.run_launcher, daemon=True).start()
+
+    def run_launcher(self):
+        process = subprocess.Popen([LAUNCHER], stderr=subprocess.PIPE, text=True)
+        for line in process.stderr:
+            line = line.strip()
+            if line:
+                GLib.idle_add(self.say, line)
+        code = process.wait()
+        GLib.idle_add(self.launch_finished, code)
+
+    def launch_finished(self, code):
+        self.launch_button.set_sensitive(True)
+        self.say("iTunes closed." if code == 0 else f"iTunes stopped with an error (code {code}). See docs/TROUBLESHOOTING.md.")
+
+    def on_start_service(self, _button):
+        # pkexec shows your desktop's own password dialog. This program never sees the password.
+        self.say("Asking for permission to start usbmuxd...")
+        threading.Thread(target=self.run_service, daemon=True).start()
+
+    def run_service(self):
+        try:
+            result = subprocess.run(["pkexec", "systemctl", "start", USBMUXD_UNIT], capture_output=True, text=True)
+        except OSError:
+            GLib.idle_add(self.say, "pkexec was not found. Install polkit, or run: sudo systemctl start usbmuxd")
+            return
+        if result.returncode == 0:
+            GLib.idle_add(self.say, "usbmuxd started.")
+        else:
+            GLib.idle_add(self.say, "Could not start usbmuxd. Run this in a terminal to see why: sudo systemctl start usbmuxd")
+        GLib.idle_add(self.refresh)
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="io.github.soumathings.iTunesWine")
+
+    def do_activate(self):
+        (self.props.active_window or Window(self)).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv[:1]))
