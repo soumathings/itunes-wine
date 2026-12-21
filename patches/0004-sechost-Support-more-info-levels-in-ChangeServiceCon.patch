@@ -1,0 +1,42 @@
+From 029dbaaa2b967cc55d32bdd0cd953abfb0799303 Mon Sep 17 00:00:00 2001
+From: soumathings <371610147+soumathings@users.noreply.github.com>
+Date: Fri, 11 Sep 2026 19:47:26 +0200
+Subject: [PATCH 4/4] sechost: Support more info levels in
+ ChangeServiceConfig2A.
+
+Apple Mobile Device Support 20.0.0.35 calls ChangeServiceConfig2A with
+SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO from a custom action; the failure
+rolls back the whole installation.
+
+---
+ dlls/sechost/service.c | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/sechost/service.c b/dlls/sechost/service.c
+index f05fd2d7e80..757729a7bd8 100644
+--- a/dlls/sechost/service.c
++++ b/dlls/sechost/service.c
+@@ -500,7 +500,19 @@ BOOL WINAPI DECLSPEC_HOTPATCH ChangeServiceConfig2A( SC_HANDLE service, DWORD le
+         free( faw.lpRebootMsg );
+         free( faw.lpCommand );
+     }
+-    else if (level == SERVICE_CONFIG_PRESHUTDOWN_INFO || level == SERVICE_CONFIG_DELAYED_AUTO_START_INFO)
++    else if (level == SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO)
++    {
++        SERVICE_REQUIRED_PRIVILEGES_INFOA *pia = info;
++        SERVICE_REQUIRED_PRIVILEGES_INFOW piw;
++
++        piw.pmszRequiredPrivileges = strdup_multi_AtoW( pia->pmszRequiredPrivileges );
++
++        r = ChangeServiceConfig2W( service, level, &piw );
++
++        free( piw.pmszRequiredPrivileges );
++    }
++    else if (level == SERVICE_CONFIG_PRESHUTDOWN_INFO || level == SERVICE_CONFIG_DELAYED_AUTO_START_INFO ||
++             level == SERVICE_CONFIG_SERVICE_SID_INFO)
+     {
+         r = ChangeServiceConfig2W( service, level, info );
+     }
+-- 
+2.55.0
+

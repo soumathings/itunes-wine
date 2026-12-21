@@ -1,0 +1,10 @@
+# build.sh output: Docker build tree, AppDir, downloaded appimagetool
+/build/
+/build-wine.log
+*.AppImage
+*.part
+
+# compiled bridge (build.sh puts its copy in build/bridge/)
+/bridge/*.exe
+
+__pycache__/

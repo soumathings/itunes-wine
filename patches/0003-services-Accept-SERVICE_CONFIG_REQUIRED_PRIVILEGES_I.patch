@@ -1,0 +1,28 @@
+From 398464505b543cc0833d0a45207d1f7e5adb7df7 Mon Sep 17 00:00:00 2001
+From: soumathings <371610147+soumathings@users.noreply.github.com>
+Date: Fri, 11 Sep 2026 19:47:26 +0200
+Subject: [PATCH 3/4] services: Accept SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO
+ in ChangeServiceConfig2W.
+
+---
+ programs/services/rpc.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/programs/services/rpc.c b/programs/services/rpc.c
+index 2f4d4a5c26c..933614415b1 100644
+--- a/programs/services/rpc.c
++++ b/programs/services/rpc.c
+@@ -1014,6 +1014,10 @@ DWORD __cdecl svcctl_ChangeServiceConfig2W( SC_RPC_HANDLE hService, SC_RPC_CONFI
+         WINE_FIXME( "SERVICE_CONFIG_SERVICE_SID_INFO not implemented: type %lu\n",
+                     config.sid->dwServiceSidType );
+         break;
++    case SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO:
++        WINE_FIXME( "SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO not implemented: size %lu\n",
++                    config.privinfo->cbRequiredPrivileges );
++        break;
+     default:
+         WINE_FIXME("level %lu not implemented\n", config.dwInfoLevel);
+         err = ERROR_INVALID_LEVEL;
+-- 
+2.55.0
+

@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# AppImage entry point: installs iTunes into its own Wine prefix on first run,
+# then starts it. The bundled Wine is Wine Staging with the iTunes patches.
+#
+#   iTunes-Wine.AppImage              start iTunes (installing it first if needed)
+#   iTunes-Wine.AppImage wine ARGS    run the bundled wine inside the iTunes prefix
+#   iTunes-Wine.AppImage reinstall    delete the marker and redo the install
+#   iTunes-Wine.AppImage gui          open the small window (launch button, usbmuxd start, status)
+#
+# Environment (all optional):
+#   ITUNES_WINE_PREFIX  where the Wine prefix lives (default: ~/.local/share/iTunes-Wine/prefix)
+#   ITUNES_SETUP        path to an iTunes64Setup.exe you already downloaded
+#   ITUNES_SHA256       expected SHA-256 of the installer; the install stops if it differs
+
+set -euo pipefail
+
+HERE="$(dirname "$(readlink -f "$0")")"
+WINE_DIR="$HERE/usr/lib/wine-itunes"
+BRIDGE_SRC="$HERE/usr/lib/iTunes-Wine/usbmuxd-bridge.exe"
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/iTunes-Wine"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/iTunes-Wine"
+export WINEPREFIX="${ITUNES_WINE_PREFIX:-$DATA/prefix}"
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-winemenubuilder.exe=d;mscoree,mshtml=d}"
+export PATH="$WINE_DIR/bin:$PATH"
+WINE="$WINE_DIR/bin/wine"
+WINESERVER="$WINE_DIR/bin/wineserver"
+
+ITUNES_URL="https://www.apple.com/itunes/download/win64"
+SERVICE='HKLM\System\CurrentControlSet\Services\Apple Mobile Device Service'
+MARKER="$WINEPREFIX/.itunes-wine-installed"
+
+info() { printf '\033[1;34miTunes-Wine:\033[0m %s\n' "$*" >&2; }
+
+die() {
+    printf '\033[1;31miTunes-Wine:\033[0m %s\n' "$*" >&2
+    if command -v kdialog >/dev/null; then kdialog --title iTunes-Wine --error "$*" || true
+    elif command -v zenity >/dev/null; then zenity --title iTunes-Wine --error --text "$*" || true
+    fi
+    exit 1
+}
+
+port_in_use() {
+    (exec 3<>/dev/tcp/127.0.0.1/27015) 2>/dev/null
+}
+
+winpath() {
+    "$WINE" winepath -w "$1" 2>/dev/null | tr -d '\r'
+}
+
+install_bridge() {
+    local dir="$WINEPREFIX/drive_c/ProgramData/iTunes-Wine"
+
+    mkdir -p "$dir"
+    cmp -s "$BRIDGE_SRC" "$dir/usbmuxd-bridge.exe" || cp "$BRIDGE_SRC" "$dir/usbmuxd-bridge.exe"
+}
+
+install_itunes() {
+    local setup="${ITUNES_SETUP:-$CACHE/iTunes64Setup.exe}" extract="$CACHE/extract" ret
+
+    mkdir -p "$CACHE" "$(dirname "$WINEPREFIX")"
+
+    info "Creating Wine prefix in $WINEPREFIX..."
+    "$WINE" wineboot -u || die "wineboot failed"
+
+    if [ ! -s "$setup" ]; then
+        info "Downloading iTunes from Apple..."
+        curl -fL --progress-bar -o "$setup.part" "$ITUNES_URL" || die "Download of $ITUNES_URL failed"
+        mv "$setup.part" "$setup"
+    fi
+
+    # Apple publishes "latest" at a fixed address, so there is no hash we can pin here.
+    # If you know the hash of the installer you want, set ITUNES_SHA256 and it is checked.
+    if [ -n "${ITUNES_SHA256:-}" ]; then
+        echo "$ITUNES_SHA256  $setup" | sha256sum -c --status ||
+            die "The installer does not match ITUNES_SHA256. Delete $setup and try again."
+    fi
+
+    info "Extracting installer..."
+    rm -rf "$extract"
+    mkdir -p "$extract"
+    (cd "$extract" && "$WINE" "$(winpath "$setup")" /extract) || die "Extracting $setup failed"
+    [ -f "$extract/AppleMobileDeviceSupport64.msi" ] && [ -f "$extract/iTunes64.msi" ] ||
+        die "The iTunes installer did not contain AppleMobileDeviceSupport64.msi and iTunes64.msi"
+
+    # The Apple Mobile Device Support installer starts its service and waits for
+    # it to listen on 27015; if the port is taken the whole install rolls back.
+    port_in_use && die "127.0.0.1:27015 is already in use (another bridge, for example an old socat?). Stop it and start again."
+
+    info "Installing Apple Mobile Device Support..."
+    ret=0
+    "$WINE" msiexec /i "$(winpath "$extract/AppleMobileDeviceSupport64.msi")" /qn \
+        '/l*v' "$(winpath "$CACHE/AppleMobileDeviceSupport64.log")" || ret=$?
+    [ "$ret" -eq 0 ] || die "Apple Mobile Device Support install failed (exit $ret, log: $CACHE/AppleMobileDeviceSupport64.log)"
+
+    info "Installing iTunes..."
+    ret=0
+    "$WINE" msiexec /i "$(winpath "$extract/iTunes64.msi")" /qn \
+        '/l*v' "$(winpath "$CACHE/iTunes64.log")" || ret=$?
+    [ "$ret" -eq 0 ] || die "iTunes install failed (exit $ret, log: $CACHE/iTunes64.log)"
+
+    info "Replacing Apple Mobile Device Service with the usbmuxd bridge..."
+    install_bridge
+    "$WINE" reg add "$SERVICE" /v ImagePath /t REG_SZ /d 'C:\ProgramData\iTunes-Wine\usbmuxd-bridge.exe' /f >/dev/null
+    "$WINE" reg add "$SERVICE" /v Start /t REG_DWORD /d 2 /f >/dev/null
+    "$WINESERVER" -k || true
+    "$WINESERVER" -w
+
+    rm -rf "$extract"
+    touch "$MARKER"
+    info "iTunes installed."
+}
+
+case "${1:-}" in
+    gui)
+        export ITUNES_WINE_LAUNCHER="${APPIMAGE:-$HERE/AppRun}"
+        exec python3 "$HERE/usr/lib/iTunes-Wine/itunes-wine-gui"
+        ;;
+    wine)
+        shift
+        exec "$WINE" "$@"
+        ;;
+    reinstall)
+        shift
+        rm -f "$MARKER"
+        ;;
+esac
+
+[ -x "$WINE" ] || die "Bundled Wine not found in $WINE_DIR"
+[ -f "$MARKER" ] || install_itunes
+install_bridge
+
+[ -S /run/usbmuxd ] || info "warning: /run/usbmuxd not found; install and start usbmuxd so iTunes can see your iPhone"
+
+cd "$WINEPREFIX/drive_c/Program Files/iTunes" || die "iTunes is not installed in $WINEPREFIX (try: reinstall)"
+exec "$WINE" iTunes.exe "$@"

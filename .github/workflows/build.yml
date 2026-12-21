@@ -1,0 +1,27 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc make bison flex mingw-w64 zsync python3
+      - name: Build
+        run: ./build.sh
+      - name: Test the bridge build
+        run: python3 -m py_compile bridge/test-bridge.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iTunes-Wine
+          path: |
+            iTunes-Wine-*-x86_64.AppImage
+            iTunes-Wine-*-x86_64.AppImage.zsync
