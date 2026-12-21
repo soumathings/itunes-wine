@@ -102,8 +102,7 @@ build_appimage() {
     cp "$BRIDGE_EXE" "$APPDIR/usr/lib/iTunes-Wine/"
     install -m 755 "$ROOT/bin/itunes-wine-gui" "$APPDIR/usr/lib/iTunes-Wine/itunes-wine-gui"
     install -m 755 "$ROOT/appimage/AppRun" "$APPDIR/AppRun"
-    cp "$ROOT/appimage/itunes-wine.desktop" "$ROOT/appimage/itunes-wine.svg" "$APPDIR/"
-    ln -sf itunes-wine.svg "$APPDIR/.DirIcon"
+    cp "$ROOT/appimage/itunes-wine.desktop" "$ROOT/appimage/itunes-wine.png" "$APPDIR/"
 
     if [ ! -x "$APPIMAGETOOL" ]; then
         info "Downloading appimagetool..."

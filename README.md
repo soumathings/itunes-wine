@@ -43,16 +43,17 @@ Download the newest `iTunes-Wine-*-x86_64.AppImage` from the Releases page, then
 
 ```bash
 chmod +x iTunes-Wine-*-x86_64.AppImage
-./iTunes-Wine-*-x86_64.AppImage gui
+./iTunes-Wine-*-x86_64.AppImage
 ```
 
-Press **Launch iTunes**. The first start takes a few minutes while iTunes is downloaded and
-installed. Without the window, run the AppImage with no arguments to start iTunes directly.
+The window opens. Press **Launch iTunes**. The first start takes a few minutes while iTunes is
+downloaded and installed. To start iTunes without the window, run the AppImage with the
+argument `itunes`.
 
 If you already downloaded Apple's installer, skip the download:
 
 ```bash
-ITUNES_SETUP=/path/to/iTunes64Setup.exe ./iTunes-Wine-*-x86_64.AppImage
+ITUNES_SETUP=/path/to/iTunes64Setup.exe ./iTunes-Wine-*-x86_64.AppImage itunes
 ```
 
 To build it yourself instead, see [docs/BUILDING.md](docs/BUILDING.md).
@@ -61,9 +62,9 @@ To build it yourself instead, see [docs/BUILDING.md](docs/BUILDING.md).
 
 | Command | What it does |
 | --- | --- |
-| `./iTunes-Wine-*.AppImage` | Starts iTunes (installs it first if needed). |
-| `./iTunes-Wine-*.AppImage gui` | Opens the small window. |
-| `./iTunes-Wine-*.AppImage reinstall` | Runs the installation again. Your music library is not touched. |
+| `./iTunes-Wine-*.AppImage` | Opens the small window (starts iTunes directly if GTK4 is missing). |
+| `./iTunes-Wine-*.AppImage itunes` | Starts iTunes without the window (installs it first if needed). |
+| `./iTunes-Wine-*.AppImage reinstall` | Runs the installation again, then starts iTunes. Your music library is not touched. |
 | `./iTunes-Wine-*.AppImage wine ARGS` | Runs the bundled Wine in the iTunes folder, for example `wine winecfg`. |
 
 Settings (all optional environment variables):
@@ -96,7 +97,7 @@ service with a tiny program that passes iTunes' requests to the Linux `usbmuxd`.
 | --- | --- |
 | `build.sh` | Builds everything and packs the AppImage. Settings are at the top. |
 | `bin/itunes-wine-gui` | The small window. It only runs the launcher and read only checks. |
-| `appimage/` | The launcher (`AppRun`), desktop entry and icon. |
+| `appimage/` | The launcher (`AppRun`), desktop entry and icon (`itunes-wine.png`, made from the `.svg`). |
 | `bridge/` | The usbmuxd bridge (`usbmuxd-bridge.c`) and its test (`test-bridge.py`). |
 | `patches/` | Two small fixes for Wine (see below). |
 | `tools/` | `afunix-probe.c`, a tiny test program for Unix sockets under Wine. |

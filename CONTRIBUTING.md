@@ -26,7 +26,7 @@ bug in the docs, so please open an issue.
 git clone https://github.com/soumathings/itunes-wine.git
 cd itunes-wine
 ./build.sh
-./iTunes-Wine-*-x86_64.AppImage gui
+./iTunes-Wine-*-x86_64.AppImage
 ```
 
 Build requirements are in [docs/BUILDING.md](docs/BUILDING.md).

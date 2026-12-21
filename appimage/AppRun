@@ -2,10 +2,11 @@
 # AppImage entry point: installs iTunes into its own Wine prefix on first run,
 # then starts it. The bundled Wine is Wine Staging with the iTunes patches.
 #
-#   iTunes-Wine.AppImage              start iTunes (installing it first if needed)
+#   iTunes-Wine.AppImage              open the small window (falls back to starting iTunes if GTK4 is missing)
+#   iTunes-Wine.AppImage gui          the same, but fail with a message if GTK4 is missing
+#   iTunes-Wine.AppImage itunes       start iTunes directly (installing it first if needed)
 #   iTunes-Wine.AppImage wine ARGS    run the bundled wine inside the iTunes prefix
-#   iTunes-Wine.AppImage reinstall    delete the marker and redo the install
-#   iTunes-Wine.AppImage gui          open the small window (launch button, usbmuxd start, status)
+#   iTunes-Wine.AppImage reinstall    delete the marker and redo the install, then start iTunes
 #
 # Environment (all optional):
 #   ITUNES_WINE_PREFIX  where the Wine prefix lives (default: ~/.local/share/iTunes-Wine/prefix)
@@ -111,10 +112,21 @@ install_itunes() {
     info "iTunes installed."
 }
 
+has_gui() {
+    python3 -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")' 2>/dev/null
+}
+
 case "${1:-}" in
-    gui)
-        export ITUNES_WINE_LAUNCHER="${APPIMAGE:-$HERE/AppRun}"
-        exec python3 "$HERE/usr/lib/iTunes-Wine/itunes-wine-gui"
+    ""|gui)
+        if has_gui; then
+            export ITUNES_WINE_LAUNCHER="${APPIMAGE:-$HERE/AppRun}"
+            exec python3 "$HERE/usr/lib/iTunes-Wine/itunes-wine-gui"
+        fi
+        [ -z "${1:-}" ] || die "The window needs Python with GTK4 and libadwaita (on Arch: sudo pacman -S python-gobject libadwaita)."
+        info "GTK4 and libadwaita were not found, starting iTunes without the window."
+        ;;
+    itunes)
+        shift
         ;;
     wine)
         shift

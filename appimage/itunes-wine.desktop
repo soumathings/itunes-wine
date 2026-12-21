@@ -2,12 +2,12 @@
 Type=Application
 Name=iTunes (Wine)
 Comment=iTunes for Windows running in Wine, with iPhone sync through usbmuxd
-Exec=AppRun %U
+Exec=AppRun
 Icon=itunes-wine
 Categories=AudioVideo;Audio;Player;
 Terminal=false
-Actions=Window;
+Actions=Itunes;
 
-[Desktop Action Window]
-Name=Open the iTunes-Wine window
-Exec=AppRun gui
+[Desktop Action Itunes]
+Name=Start iTunes without the window
+Exec=AppRun itunes

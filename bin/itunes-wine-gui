@@ -144,7 +144,7 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=self.run_launcher, daemon=True).start()
 
     def run_launcher(self):
-        process = subprocess.Popen([LAUNCHER], stderr=subprocess.PIPE, text=True)
+        process = subprocess.Popen([LAUNCHER, "itunes"], stderr=subprocess.PIPE, text=True)
         for line in process.stderr:
             line = line.strip()
             if line:
