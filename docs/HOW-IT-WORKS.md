@@ -35,7 +35,9 @@ The Apple Mobile Device Support installer runs a step called
 `SetAppleMobileDeviceServicePermissions64`. It calls `ChangeServiceConfig2A` with level 6
 (required privileges). Wine answers with error 87, and the installer rolls everything back.
 Patches `0003` and `0004` teach `services.exe` and `sechost.dll` to accept those levels.
-Only these two files are rebuilt. They are copied over the matching files of the prebuilt Wine.
+Only these files are rebuilt: `services.exe` and `sechost.dll`, the latter in both 32 and 64 bit
+versions, because the installer step runs as a 32 bit program. They are copied over the matching
+files of the prebuilt Wine.
 
 ## What the launcher does
 
@@ -55,3 +57,11 @@ before iTunes looks for devices.
 The Apple installer starts its service and waits for it to listen on 27015. If another
 program already holds the port, the service never reports running, the install fails with
 error 1053 and rolls back. The launcher checks first and tells you.
+
+## Why Wine's own USB driver is turned off
+
+Wine has a driver (`wineusb`) that opens USB devices it finds. Only one program can own an
+iPhone, and it must be `usbmuxd`. When both try at plug in time, `usbmuxd` fails with
+`device unconfigured` and the phone is invisible to iTunes and to `idevice_id`. The launcher
+therefore starts Wine with `wineusb.sys=d` (the driver disabled). iTunes does not need it,
+because the phone is reached through `usbmuxd` and the bridge.

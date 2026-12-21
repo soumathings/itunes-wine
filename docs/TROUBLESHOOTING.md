@@ -24,6 +24,16 @@ The log is in `~/.cache/iTunes-Wine/` (`AppleMobileDeviceSupport64.log` or `iTun
 Run `./iTunes-Wine-*.AppImage reinstall` after fixing the cause. Exit code 91 or 1627 usually
 means the port above was busy.
 
+## iTunes does not find the iPhone
+
+1. Check that Linux itself sees it: `idevice_id -l` must print the phone's ID. If it prints
+   nothing, iTunes cannot see it either.
+2. Unplug the phone, plug it in again, unlock it and tap **Trust**.
+3. Look at the `usbmuxd` log: `journalctl -b -u usbmuxd`. A line like `device unconfigured`
+   means something else (often Wine's own USB driver) opened the phone first. The launcher
+   disables that driver by default. If you set `WINEDLLOVERRIDES` yourself, keep `wineusb.sys=d` in it.
+4. `usbmuxd` can be started from the window (**Start usbmuxd**) or with `sudo systemctl start usbmuxd`.
+
 ## Sync does not start
 
 Enabling "Sync with this iPhone over Wi-Fi" in the Summary options made sync start working in

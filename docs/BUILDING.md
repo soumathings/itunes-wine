@@ -5,7 +5,7 @@ Everything is done by one script: `./build.sh`. The same script runs in the GitH
 ## What you need
 
 * `curl`, `git`, `tar`, `make`, `gcc`, `bison`, `flex`
-* the MinGW cross compiler (`x86_64-w64-mingw32-gcc`; Arch: `mingw-w64-gcc`, Debian: `mingw-w64`)
+* the MinGW cross compilers for 64 and 32 bit (`x86_64-w64-mingw32-gcc` and `i686-w64-mingw32-gcc`; Arch: `mingw-w64-gcc`, Debian: `mingw-w64`)
 * `zsync` (makes the update file; Debian and Arch package name: `zsync`)
 
 About 3 GB of free disk space is used under `build/`.

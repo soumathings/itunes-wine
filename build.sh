@@ -51,6 +51,7 @@ build_dlls() {
     need bison
     need flex
     need x86_64-w64-mingw32-gcc
+    need i686-w64-mingw32-gcc
     local src="$BUILD/wine-src" out="$BUILD/wine-obj"
 
     if [ ! -d "$src/.git" ]; then
@@ -60,20 +61,21 @@ build_dlls() {
     git -C "$src" checkout -q -- .
     git -C "$src" apply "$ROOT"/patches/*.patch
 
-    info "Building patched sechost.dll and services.exe..."
-    rm -rf "$out"
-    mkdir -p "$out" "$OVERLAY"
+    info "Building patched sechost.dll (32 and 64 bit) and services.exe..."
+    rm -rf "$out" "$OVERLAY"
+    mkdir -p "$out" "$OVERLAY/x86_64-windows" "$OVERLAY/i386-windows"
     (
         cd "$out"
-        "$src/configure" --enable-win64 --disable-tests \
+        "$src/configure" --enable-archs=i386,x86_64 --disable-tests \
             --without-x --without-freetype --without-alsa --without-pulse --without-vulkan \
             --without-wayland --without-gstreamer --without-cups --without-sdl --without-usb \
             --without-v4l2 --without-pcap --without-opencl --without-gphoto --without-sane \
             --without-krb5 --without-ffmpeg >configure.log 2>&1 || { tail -20 configure.log; exit 1; }
-        make -j"$(nproc)" dlls/sechost/x86_64-windows/sechost.dll \
+        make -j"$(nproc)" dlls/sechost/x86_64-windows/sechost.dll dlls/sechost/i386-windows/sechost.dll \
             programs/services/x86_64-windows/services.exe >make.log 2>&1 || { tail -20 make.log; exit 1; }
     ) || die "Building the patched Wine modules failed"
-    cp "$out/dlls/sechost/x86_64-windows/sechost.dll" "$out/programs/services/x86_64-windows/services.exe" "$OVERLAY/"
+    cp "$out/dlls/sechost/x86_64-windows/sechost.dll" "$out/programs/services/x86_64-windows/services.exe" "$OVERLAY/x86_64-windows/"
+    cp "$out/dlls/sechost/i386-windows/sechost.dll" "$OVERLAY/i386-windows/"
 }
 
 build_bridge() {
@@ -88,14 +90,15 @@ build_bridge() {
 build_appimage() {
     need curl
     [ -x "$WINE_DIR/bin/wine" ] || fetch_wine
-    [ -f "$OVERLAY/sechost.dll" ] && [ -f "$OVERLAY/services.exe" ] || build_dlls
+    [ -f "$OVERLAY/x86_64-windows/sechost.dll" ] && [ -f "$OVERLAY/i386-windows/sechost.dll" ] || build_dlls
     [ -f "$BRIDGE_EXE" ] || build_bridge
 
     info "Assembling AppDir..."
     rm -rf "$APPDIR"
     mkdir -p "$APPDIR/usr/lib/iTunes-Wine"
     cp -a "$WINE_DIR" "$APPDIR/usr/lib/wine-itunes"
-    cp "$OVERLAY/sechost.dll" "$OVERLAY/services.exe" "$APPDIR/usr/lib/wine-itunes/lib/wine/x86_64-windows/"
+    cp "$OVERLAY"/x86_64-windows/* "$APPDIR/usr/lib/wine-itunes/lib/wine/x86_64-windows/"
+    cp "$OVERLAY"/i386-windows/* "$APPDIR/usr/lib/wine-itunes/lib/wine/i386-windows/"
     cp "$BRIDGE_EXE" "$APPDIR/usr/lib/iTunes-Wine/"
     install -m 755 "$ROOT/bin/itunes-wine-gui" "$APPDIR/usr/lib/iTunes-Wine/itunes-wine-gui"
     install -m 755 "$ROOT/appimage/AppRun" "$APPDIR/AppRun"

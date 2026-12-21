@@ -11,8 +11,7 @@ bug in the docs, so please open an issue.
 
 ## Ideas worth trying
 
-* Confirm a full first run install of iTunes on the current Wine build, then update the status
-  in the README.
+* Repeat a music sync on the current Wine build and update the status in the README.
 * Find out why the iPhone drops off USB (`idevicesyslog` around a disconnect is the place to start).
 * Check whether iTunes still crashes on disconnect without Wine's own USB driver.
 * Add a test for `ChangeServiceConfig2A` with `SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO` and

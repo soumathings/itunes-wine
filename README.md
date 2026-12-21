@@ -6,10 +6,9 @@ iTunes-Wine is one file (an AppImage). It contains Wine (the program that runs W
 on Linux), two small fixes for Wine, and a helper that connects iTunes to the USB support your
 Linux PC already has. On first start it downloads iTunes from Apple and installs it for you.
 
-Status: tested on 2026-09-11 with iTunes 12.13.11.1 and an iPhone on iOS 26.6.2. The phone is
-recognized and music syncs over USB. The AppImage was rebuilt on Wine 12.0-rc2 Staging; the
-two Wine fixes and Unix sockets were checked there, but a full iTunes install on that build is
-still to be confirmed (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Status: tested on Wine 12.0-rc2 Staging with iTunes 12.13 and an iPhone. The install works
+and iTunes finds the phone. Music sync was last confirmed on 2026-09-11 with an earlier Wine
+build (iOS 26.6.2) and has not been repeated on this one.
 
 ## What you get
 
